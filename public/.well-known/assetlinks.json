@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "app.netlify.konditerka_pwa.twa",
+        "sha256_cert_fingerprints": ["74:45:FD:23:A5:3D:B9:9B:42:8F:B2:EA:C6:F6:82:B3:41:7A:2F:46:BF:A5:B9:76:A3:1D:95:26:6D:06:DB:ED"]
+      }
+    }]
