@@ -1,0 +1,179 @@
+export type UnitType = 'g' | 'ml' | 'pcs';
+
+export type IngredientCategory =
+  | 'dairy'
+  | 'flour'
+  | 'chocolate'
+  | 'berries'
+  | 'eggs'
+  | 'decor'
+  | 'packaging'
+  | 'other';
+
+export interface Ingredient {
+  id: string;
+  name: string;
+  category: IngredientCategory;
+  unit: UnitType;
+  packSize: number; // e.g., 180 g, 1000 ml, 10 pcs
+  packPrice: number; // price per pack in currency
+  supplier?: string;
+  updatedAt: string;
+}
+
+export type SubRecipeCategory = 'sponge' | 'cream' | 'filling' | 'glaze' | 'other';
+
+export interface IngredientUsage {
+  ingredientId: string;
+  amount: number; // in ingredient's unit (g, ml, pcs)
+}
+
+export interface SubRecipe {
+  id: string;
+  name: string;
+  category: SubRecipeCategory;
+  items: IngredientUsage[];
+  yieldWeightG: number; // actual finished weight in grams (accounts for baking loss)
+  notes?: string;
+  updatedAt: string;
+}
+
+export type DessertCategory = 'cake' | 'bento' | 'cupcakes' | 'pastry' | 'other';
+
+export interface SubRecipeUsage {
+  subRecipeId: string;
+  weightG: number; // grams of this sub-recipe used in the dessert
+}
+
+export type PricingMode = 'fixed' | 'markup';
+
+export interface Dessert {
+  id: string;
+  name: string;
+  category: DessertCategory;
+  baseDiameterCm?: number; // e.g., 18 cm
+  baseWeightG: number; // finished weight in grams
+  portions: number; // e.g., 10 slices or 6 cupcakes
+  subRecipes: SubRecipeUsage[];
+  ingredients: IngredientUsage[]; // extra ingredients + packaging/decor
+  laborHours: number; // hours of work
+  laborRatePerHour?: number; // override global hourly rate if set
+  overheadPercent?: number; // override global overhead % if set
+  pricingMode: PricingMode;
+  markupMultiplier: number; // e.g., 2.5
+  sellingPrice: number; // final price when pricingMode === 'fixed'
+  notes?: string;
+  updatedAt: string;
+}
+
+export type OrderStatus = 'new' | 'in_progress' | 'done' | 'cancelled';
+
+export interface OrderItem {
+  id: string;
+  dessertId: string;
+  dessertNameSnapshot: string;
+  scaleFactor: number; // 1 = base recipe
+  targetWeightG: number;
+  targetDiameterCm?: number;
+  quantity: number;
+  unitPrice: number;
+}
+
+export interface Order {
+  id: string;
+  clientName: string;
+  clientPhone?: string;
+  dueDate: string; // YYYY-MM-DD
+  dueTime?: string; // HH:mm
+  status: OrderStatus;
+  items: OrderItem[];
+  prepayment: number;
+  notes?: string;
+  createdAt: string;
+}
+
+export interface AppSettings {
+  currency: string;
+  defaultHourlyRate: number; // ₽/час
+  defaultOverheadPercent: number; // % на электричество, воду, амортизацию
+  defaultMarkupMultiplier: number; // напр. 2.5
+  bakeryName: string;
+}
+
+export interface AppData {
+  version: number;
+  settings: AppSettings;
+  ingredients: Ingredient[];
+  subRecipes: SubRecipe[];
+  desserts: Dessert[];
+  orders: Order[];
+  checkedShoppingIds: string[];
+}
+
+// Calculation result types
+export interface SubRecipeCalculation {
+  totalCost: number;
+  rawWeightG: number;
+  yieldWeightG: number;
+  costPerGram: number;
+  costPer100g: number;
+  costPerKg: number;
+  itemBreakdowns: {
+    ingredientId: string;
+    name: string;
+    amount: number;
+    unit: UnitType;
+    cost: number;
+    missing: boolean;
+  }[];
+}
+
+export interface DessertCalculation {
+  scaleFactor: number;
+  weightG: number;
+  portions: number;
+  ingredientsCost: number; // edible ingredients (from sub-recipes + direct)
+  packagingCost: number; // packaging + decor
+  overheadCost: number; // electricity/depreciation %
+  directCost: number; // ingredients + packaging + overhead
+  laborCost: number; // laborHours * hourlyRate
+  fullCost: number; // directCost + laborCost
+  sellingPrice: number; // final client price
+  recommendedPrice: number; // directCost * markupMultiplier
+  netProfit: number; // sellingPrice - directCost ("на руки")
+  businessProfit: number; // sellingPrice - fullCost (сверх оплаты труда)
+  marginPercent: number; // (netProfit / sellingPrice) * 100
+  costPerKg: number;
+  pricePerKg: number;
+  costPerPortion: number;
+  pricePerPortion: number;
+  subRecipeBreakdowns: {
+    subRecipeId: string;
+    name: string;
+    weightG: number;
+    cost: number;
+    missing: boolean;
+  }[];
+  directIngredientBreakdowns: {
+    ingredientId: string;
+    name: string;
+    amount: number;
+    unit: UnitType;
+    cost: number;
+    isPackagingOrDecor: boolean;
+    missing: boolean;
+  }[];
+}
+
+export interface ShoppingListItem {
+  ingredientId: string;
+  name: string;
+  category: IngredientCategory;
+  unit: UnitType;
+  totalAmount: number;
+  packSize: number;
+  packsNeeded: number;
+  estimatedCost: number; // proportional to needed amount
+  packPurchaseCost: number; // buying full packs
+  supplier?: string;
+}
