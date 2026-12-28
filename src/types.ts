@@ -94,6 +94,23 @@ export interface Order {
   createdAt: string;
 }
 
+export type ExpenseCategory =
+  | 'marketing'
+  | 'equipment'
+  | 'delivery'
+  | 'tax'
+  | 'ingredients_extra'
+  | 'other';
+
+export interface Expense {
+  id: string;
+  title: string;
+  category: ExpenseCategory;
+  amount: number;
+  date: string; // YYYY-MM-DD
+  createdAt: string;
+}
+
 export interface AppSettings {
   currency: string;
   defaultHourlyRate: number; // ₽/час
@@ -109,6 +126,7 @@ export interface AppData {
   subRecipes: SubRecipe[];
   desserts: Dessert[];
   orders: Order[];
+  expenses: Expense[];
   checkedShoppingIds: string[];
 }
 

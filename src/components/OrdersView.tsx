@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  BarChart3,
   Calendar,
   Check,
   CheckCircle2,
@@ -20,6 +21,7 @@ import {
 import type {
   AppSettings,
   Dessert,
+  Expense,
   Ingredient,
   Order,
   OrderItem,
@@ -37,12 +39,14 @@ import {
   UNIT_LABELS,
 } from '../utils/storage';
 import { ModalSheet } from './ModalSheet';
+import { FinanceStatsPanel } from './FinanceStatsPanel';
 
 interface OrdersViewProps {
   orders: Order[];
   desserts: Dessert[];
   subRecipes: SubRecipe[];
   ingredients: Ingredient[];
+  expenses: Expense[];
   settings: AppSettings;
   checkedShoppingIds: string[];
   pendingOrderDraft: {
@@ -60,6 +64,8 @@ interface OrdersViewProps {
   onAddStockBatch: (additions: Array<{ ingredientId: string; amount: number }>) => void;
   onDeductOrderStock: (orderId: string) => void;
   onRestoreOrderStock: (orderId: string) => void;
+  onSaveExpense: (expense: Expense) => void;
+  onDeleteExpense: (id: string) => void;
 }
 
 const STATUS_BADGE_STYLES: Record<OrderStatus, string> = {
@@ -74,6 +80,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
   desserts,
   subRecipes,
   ingredients,
+  expenses,
   settings,
   checkedShoppingIds,
   pendingOrderDraft,
@@ -85,8 +92,10 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
   onAddStockBatch,
   onDeductOrderStock,
   onRestoreOrderStock,
+  onSaveExpense,
+  onDeleteExpense,
 }) => {
-  const [subTab, setSubTab] = useState<'orders' | 'shopping'>('orders');
+  const [subTab, setSubTab] = useState<'orders' | 'shopping' | 'stats'>('orders');
   const [statusFilter, setStatusFilter] = useState<'active' | 'all' | 'done'>('active');
   const [excludedOrderIds, setExcludedOrderIds] = useState<string[]>([]);
   const [subtractStock, setSubtractStock] = useState(true);
@@ -359,30 +368,51 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
   return (
     <div className="space-y-4">
       {/* Segmented Switch */}
-      <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-[#F3ECE2]">
+      <div className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-[#F3ECE2]">
         <button
           type="button"
           onClick={() => setSubTab('orders')}
-          className={`h-10 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition ${
+          className={`h-10 rounded-xl text-xs font-semibold flex items-center justify-center gap-1 transition ${
             subTab === 'orders' ? 'bg-white text-[#231914] shadow-xs' : 'text-[#73635A]'
           }`}
         >
-          <ClipboardList className="w-4 h-4" />
+          <ClipboardList className="w-3.5 h-3.5" />
           <span>Заказы ({activeOrders.length})</span>
         </button>
         <button
           type="button"
           onClick={() => setSubTab('shopping')}
-          className={`h-10 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition ${
+          className={`h-10 rounded-xl text-xs font-semibold flex items-center justify-center gap-1 transition ${
             subTab === 'shopping' ? 'bg-white text-[#231914] shadow-xs' : 'text-[#73635A]'
           }`}
         >
-          <ShoppingCart className="w-4 h-4" />
+          <ShoppingCart className="w-3.5 h-3.5" />
           <span>Закупки ({itemsToBuy.length})</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setSubTab('stats')}
+          className={`h-10 rounded-xl text-xs font-semibold flex items-center justify-center gap-1 transition ${
+            subTab === 'stats' ? 'bg-white text-[#231914] shadow-xs' : 'text-[#73635A]'
+          }`}
+        >
+          <BarChart3 className="w-3.5 h-3.5" />
+          <span>Итоги</span>
         </button>
       </div>
 
-      {subTab === 'orders' ? (
+      {subTab === 'stats' ? (
+        <FinanceStatsPanel
+          orders={orders}
+          desserts={desserts}
+          subRecipes={subRecipes}
+          ingredients={ingredients}
+          expenses={expenses}
+          settings={settings}
+          onSaveExpense={onSaveExpense}
+          onDeleteExpense={onDeleteExpense}
+        />
+      ) : subTab === 'orders' ? (
         <div className="space-y-4">
           {/* Active Summary Card */}
           <div className="bg-[#231914] text-[#FAF7F2] rounded-3xl p-4 grid grid-cols-3 gap-2">

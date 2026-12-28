@@ -373,5 +373,6 @@ export const SEED_DATA: AppData = {
       createdAt: now,
     },
   ],
+  expenses: [],
   checkedShoppingIds: [],
 };

@@ -1,4 +1,12 @@
-import type { AppData, DessertCategory, IngredientCategory, OrderStatus, SubRecipeCategory, UnitType } from '../types';
+import type {
+  AppData,
+  DessertCategory,
+  ExpenseCategory,
+  IngredientCategory,
+  OrderStatus,
+  SubRecipeCategory,
+  UnitType,
+} from '../types';
 import { SEED_DATA } from '../data/seedData';
 
 const STORAGE_KEY = 'konditerka_app_data_v1';
@@ -18,6 +26,7 @@ export function loadAppData(): AppData {
       subRecipes: Array.isArray(parsed.subRecipes) ? parsed.subRecipes : [],
       desserts: parsed.desserts,
       orders: Array.isArray(parsed.orders) ? parsed.orders : [],
+      expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [],
       checkedShoppingIds: Array.isArray(parsed.checkedShoppingIds) ? parsed.checkedShoppingIds : [],
     };
   } catch {
@@ -99,6 +108,15 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   cancelled: 'Отменен',
 };
 
+export const EXPENSE_CATEGORY_LABELS: Record<ExpenseCategory, string> = {
+  marketing: 'Реклама и продвижение',
+  equipment: 'Инвентарь и техника',
+  delivery: 'Доставка / бензин',
+  tax: 'Налоги / самозанятость',
+  ingredients_extra: 'Доп. закупка / списание',
+  other: 'Прочие расходы',
+};
+
 export function exportBackupJson(data: AppData): void {
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -122,6 +140,7 @@ export function parseBackupJson(text: string): AppData {
     subRecipes: Array.isArray(parsed.subRecipes) ? parsed.subRecipes : [],
     desserts: parsed.desserts,
     orders: Array.isArray(parsed.orders) ? parsed.orders : [],
+    expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [],
     checkedShoppingIds: Array.isArray(parsed.checkedShoppingIds) ? parsed.checkedShoppingIds : [],
   };
 }

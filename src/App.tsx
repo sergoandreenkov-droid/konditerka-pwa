@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Cake, Calculator, ClipboardList, Layers, Package } from 'lucide-react';
-import type { AppData, AppSettings, Dessert, Ingredient, Order, SubRecipe } from './types';
+import type { AppData, AppSettings, Dessert, Expense, Ingredient, Order, SubRecipe } from './types';
 import { SEED_DATA } from './data/seedData';
 import { getOrderIngredientRequirements } from './utils/calculations';
 import { loadAppData, saveAppData } from './utils/storage';
@@ -199,6 +199,20 @@ export function App() {
     });
   };
 
+  const handleSaveExpense = (expense: Expense) => {
+    setData((prev) => ({
+      ...prev,
+      expenses: [...prev.expenses, expense],
+    }));
+  };
+
+  const handleDeleteExpense = (id: string) => {
+    setData((prev) => ({
+      ...prev,
+      expenses: prev.expenses.filter((e) => e.id !== id),
+    }));
+  };
+
   const handleUpdateSettings = (settings: AppSettings) => {
     setData((prev) => ({ ...prev, settings }));
   };
@@ -281,6 +295,7 @@ export function App() {
             desserts={data.desserts}
             subRecipes={data.subRecipes}
             ingredients={data.ingredients}
+            expenses={data.expenses}
             settings={data.settings}
             checkedShoppingIds={data.checkedShoppingIds}
             pendingOrderDraft={pendingOrderDraft}
@@ -292,6 +307,8 @@ export function App() {
             onAddStockBatch={handleAddStockBatch}
             onDeductOrderStock={handleDeductOrderStock}
             onRestoreOrderStock={handleRestoreOrderStock}
+            onSaveExpense={handleSaveExpense}
+            onDeleteExpense={handleDeleteExpense}
           />
         )}
 
