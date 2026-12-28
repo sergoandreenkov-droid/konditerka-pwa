@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ChevronDown, ChevronUp, Layers, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, Layers, Pencil, Plus, Printer, Search, Trash2, X } from 'lucide-react';
 import type { Ingredient, IngredientUsage, SubRecipe, SubRecipeCategory } from '../types';
 import { calculateSubRecipe, getIngredientUnitPrice } from '../utils/calculations';
 import {
@@ -19,6 +19,7 @@ interface SubRecipesViewProps {
   currency: string;
   onSave: (subRecipe: SubRecipe) => void;
   onDelete: (id: string) => void;
+  onPrintTechCard: (subRecipe: SubRecipe) => void;
 }
 
 const CATEGORIES: Array<'all' | SubRecipeCategory> = [
@@ -36,6 +37,7 @@ export const SubRecipesView: React.FC<SubRecipesViewProps> = ({
   currency,
   onSave,
   onDelete,
+  onPrintTechCard,
 }) => {
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<'all' | SubRecipeCategory>('all');
@@ -262,6 +264,18 @@ export const SubRecipesView: React.FC<SubRecipesViewProps> = ({
                       </span>
                     </div>
                     <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onPrintTechCard(sub);
+                        }}
+                        className="p-1.5 rounded-xl text-[#73635A] hover:bg-[#F3ECE2]"
+                        aria-label="Печать техкарты"
+                        title="Печать техкарты / PDF"
+                      >
+                        <Printer className="w-4 h-4" />
+                      </button>
                       <button
                         type="button"
                         onClick={(e) => {

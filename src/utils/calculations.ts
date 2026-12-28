@@ -3,11 +3,78 @@ import type {
   Dessert,
   DessertCalculation,
   Ingredient,
+  NutritionPer100,
   Order,
   ShoppingListItem,
   SubRecipe,
   SubRecipeCalculation,
 } from '../types';
+
+const ZERO_NUTRITION: NutritionPer100 = { kcal: 0, protein: 0, fat: 0, carbs: 0 };
+
+// Built-in fallback КБЖУ (per 100g) for common pastry ingredients so existing databases work immediately
+const DEFAULT_NUTRITION_KEYWORDS: Array<[string, NutritionPer100]> = [
+  ['масло сливоч', { kcal: 748, protein: 0.5, fat: 82.5, carbs: 0.8 }],
+  ['сливки 33', { kcal: 322, protein: 2.2, fat: 33, carbs: 3.7 }],
+  ['сливки', { kcal: 290, protein: 2.4, fat: 30, carbs: 3.8 }],
+  ['творожн', { kcal: 290, protein: 6.5, fat: 28, carbs: 3.2 }],
+  ['маскарпоне', { kcal: 412, protein: 4.8, fat: 42, carbs: 3.5 }],
+  ['сметан', { kcal: 206, protein: 2.5, fat: 20, carbs: 3.4 }],
+  ['молок', { kcal: 60, protein: 3.0, fat: 3.2, carbs: 4.7 }],
+  ['сгущ', { kcal: 328, protein: 7.2, fat: 8.5, carbs: 56 }],
+  ['яйц', { kcal: 157, protein: 12.7, fat: 11.5, carbs: 0.7 }],
+  ['мук', { kcal: 364, protein: 10.3, fat: 1.1, carbs: 70.6 }],
+  ['миндальн', { kcal: 590, protein: 21, fat: 52, carbs: 14 }],
+  ['пудр', { kcal: 398, protein: 0, fat: 0, carbs: 99.8 }],
+  ['сахар', { kcal: 398, protein: 0, fat: 0, carbs: 99.8 }],
+  ['мед', { kcal: 329, protein: 0.8, fat: 0, carbs: 81.5 }],
+  ['мёд', { kcal: 329, protein: 0.8, fat: 0, carbs: 81.5 }],
+  ['какао', { kcal: 375, protein: 22, fat: 21, carbs: 28 }],
+  ['шоколад темн', { kcal: 551, protein: 5.5, fat: 36.6, carbs: 46 }],
+  ['шоколад молоч', { kcal: 563, protein: 7.0, fat: 36.2, carbs: 51 }],
+  ['шоколад бел', { kcal: 569, protein: 6.0, fat: 35.8, carbs: 55 }],
+  ['шоколад', { kcal: 550, protein: 6.0, fat: 36, carbs: 49 }],
+  ['вишн', { kcal: 52, protein: 0.8, fat: 0.2, carbs: 11.3 }],
+  ['клубник', { kcal: 41, protein: 0.8, fat: 0.4, carbs: 7.5 }],
+  ['малин', { kcal: 46, protein: 0.8, fat: 0.5, carbs: 8.3 }],
+  ['ягод', { kcal: 48, protein: 0.9, fat: 0.4, carbs: 9.5 }],
+  ['крахмал', { kcal: 381, protein: 0.3, fat: 0.1, carbs: 91 }],
+  ['масло растит', { kcal: 899, protein: 0, fat: 99.9, carbs: 0 }],
+  ['разрыхлител', { kcal: 79, protein: 0.1, fat: 0, carbs: 19.6 }],
+  ['желатин', { kcal: 355, protein: 87.2, fat: 0.4, carbs: 0.7 }],
+  ['орех', { kcal: 650, protein: 16, fat: 61, carbs: 12 }],
+  ['фисташ', { kcal: 562, protein: 20, fat: 45, carbs: 18 }],
+];
+
+export function getIngredientNutritionPer100(ingredient: Ingredient): NutritionPer100 {
+  if (ingredient.category === 'packaging') return ZERO_NUTRITION;
+  if (ingredient.nutritionPer100) return ingredient.nutritionPer100;
+  const lower = ingredient.name.toLowerCase();
+  for (const [kw, val] of DEFAULT_NUTRITION_KEYWORDS) {
+    if (lower.includes(kw)) return val;
+  }
+  return ZERO_NUTRITION;
+}
+
+function getIngredientGrams(ingredient: Ingredient, amount: number): number {
+  if (ingredient.category === 'packaging') return 0;
+  if (ingredient.unit === 'g' || ingredient.unit === 'ml') return amount;
+  if (ingredient.unit === 'pcs' && ingredient.category === 'eggs') return amount * 55;
+  return 0;
+}
+
+function round1(n: number): number {
+  return Math.round(n * 10) / 10;
+}
+
+function scaleNutrition(n: NutritionPer100, factor: number): NutritionPer100 {
+  return {
+    kcal: Math.round(n.kcal * factor),
+    protein: round1(n.protein * factor),
+    fat: round1(n.fat * factor),
+    carbs: round1(n.carbs * factor),
+  };
+}
 
 export function getIngredientUnitPrice(ingredient: Ingredient): number {
   if (!ingredient.packSize || ingredient.packSize <= 0) return 0;
@@ -24,6 +91,10 @@ export function calculateSubRecipe(
 ): SubRecipeCalculation {
   let totalCost = 0;
   let rawWeightG = 0;
+  let totalKcal = 0;
+  let totalProtein = 0;
+  let totalFat = 0;
+  let totalCarbs = 0;
 
   const itemBreakdowns = subRecipe.items.map((item) => {
     const ing = ingredientsMap.get(item.ingredientId);
@@ -40,11 +111,15 @@ export function calculateSubRecipe(
     const cost = getIngredientUnitPrice(ing) * item.amount;
     totalCost += cost;
 
-    // Estimate raw weight in grams (g & ml ~ 1:1, egg ~ 55g if pcs)
-    if (ing.unit === 'g' || ing.unit === 'ml') {
-      rawWeightG += item.amount;
-    } else if (ing.unit === 'pcs' && ing.category === 'eggs') {
-      rawWeightG += item.amount * 55;
+    const grams = getIngredientGrams(ing, item.amount);
+    rawWeightG += grams;
+    if (grams > 0) {
+      const nut = getIngredientNutritionPer100(ing);
+      const ratio = grams / 100;
+      totalKcal += nut.kcal * ratio;
+      totalProtein += nut.protein * ratio;
+      totalFat += nut.fat * ratio;
+      totalCarbs += nut.carbs * ratio;
     }
 
     return {
@@ -59,6 +134,7 @@ export function calculateSubRecipe(
 
   const yieldWeightG = subRecipe.yieldWeightG > 0 ? subRecipe.yieldWeightG : Math.max(rawWeightG, 1);
   const costPerGram = totalCost / yieldWeightG;
+  const per100Factor = 100 / yieldWeightG;
 
   return {
     totalCost,
@@ -67,6 +143,12 @@ export function calculateSubRecipe(
     costPerGram,
     costPer100g: costPerGram * 100,
     costPerKg: costPerGram * 1000,
+    nutritionPer100g: {
+      kcal: Math.round(totalKcal * per100Factor),
+      protein: round1(totalProtein * per100Factor),
+      fat: round1(totalFat * per100Factor),
+      carbs: round1(totalCarbs * per100Factor),
+    },
     itemBreakdowns,
   };
 }
@@ -81,6 +163,10 @@ export function calculateDessert(
   const safeScale = scaleFactor > 0 ? scaleFactor : 1;
   let ingredientsCost = 0;
   let packagingCost = 0;
+  let totalKcal = 0;
+  let totalProtein = 0;
+  let totalFat = 0;
+  let totalCarbs = 0;
 
   const subRecipeBreakdowns = dessert.subRecipes.map((usage) => {
     const sub = subRecipesMap.get(usage.subRecipeId);
@@ -97,6 +183,13 @@ export function calculateDessert(
     const subCalc = calculateSubRecipe(sub, ingredientsMap);
     const cost = subCalc.costPerGram * scaledWeight;
     ingredientsCost += cost;
+
+    const nutRatio = scaledWeight / 100;
+    totalKcal += subCalc.nutritionPer100g.kcal * nutRatio;
+    totalProtein += subCalc.nutritionPer100g.protein * nutRatio;
+    totalFat += subCalc.nutritionPer100g.fat * nutRatio;
+    totalCarbs += subCalc.nutritionPer100g.carbs * nutRatio;
+
     return {
       subRecipeId: usage.subRecipeId,
       name: sub.name,
@@ -130,6 +223,16 @@ export function calculateDessert(
       packagingCost += cost;
     } else {
       ingredientsCost += cost;
+    }
+
+    const grams = getIngredientGrams(ing, scaledAmount);
+    if (grams > 0) {
+      const nut = getIngredientNutritionPer100(ing);
+      const nutRatio = grams / 100;
+      totalKcal += nut.kcal * nutRatio;
+      totalProtein += nut.protein * nutRatio;
+      totalFat += nut.fat * nutRatio;
+      totalCarbs += nut.carbs * nutRatio;
     }
 
     return {
@@ -171,6 +274,12 @@ export function calculateDessert(
 
   const weightG = Math.max(1, Math.round(dessert.baseWeightG * safeScale));
   const portions = Math.max(1, Math.round(dessert.portions * safeScale));
+  const nutritionTotal: NutritionPer100 = {
+    kcal: Math.round(totalKcal),
+    protein: round1(totalProtein),
+    fat: round1(totalFat),
+    carbs: round1(totalCarbs),
+  };
 
   return {
     scaleFactor: safeScale,
@@ -191,6 +300,9 @@ export function calculateDessert(
     pricePerKg: (sellingPrice / weightG) * 1000,
     costPerPortion: directCost / portions,
     pricePerPortion: sellingPrice / portions,
+    nutritionPer100g: scaleNutrition(nutritionTotal, 100 / weightG),
+    nutritionPerPortion: scaleNutrition(nutritionTotal, 1 / portions),
+    nutritionTotal,
     subRecipeBreakdowns,
     directIngredientBreakdowns,
   };

@@ -10,6 +10,13 @@ export type IngredientCategory =
   | 'packaging'
   | 'other';
 
+export interface NutritionPer100 {
+  kcal: number;
+  protein: number;
+  fat: number;
+  carbs: number;
+}
+
 export interface Ingredient {
   id: string;
   name: string;
@@ -18,6 +25,7 @@ export interface Ingredient {
   packSize: number; // e.g., 180 g, 1000 ml, 10 pcs
   packPrice: number; // price per pack in currency
   stockAmount?: number; // current leftover stock in `unit` (g, ml, pcs)
+  nutritionPer100?: NutritionPer100; // КБЖУ на 100 г (или 100 мл)
   supplier?: string;
   updatedAt: string;
 }
@@ -138,6 +146,7 @@ export interface SubRecipeCalculation {
   costPerGram: number;
   costPer100g: number;
   costPerKg: number;
+  nutritionPer100g: NutritionPer100;
   itemBreakdowns: {
     ingredientId: string;
     name: string;
@@ -167,6 +176,9 @@ export interface DessertCalculation {
   pricePerKg: number;
   costPerPortion: number;
   pricePerPortion: number;
+  nutritionPer100g: NutritionPer100;
+  nutritionPerPortion: NutritionPer100;
+  nutritionTotal: NutritionPer100;
   subRecipeBreakdowns: {
     subRecipeId: string;
     name: string;

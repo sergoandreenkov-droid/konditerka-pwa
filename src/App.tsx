@@ -9,6 +9,7 @@ import { SubRecipesView } from './components/SubRecipesView';
 import { IngredientsView } from './components/IngredientsView';
 import { OrdersView } from './components/OrdersView';
 import { ToolsSettingsView } from './components/ToolsSettingsView';
+import { TechCardPrintView, type PrintPayload } from './components/TechCardPrintView';
 
 type TabId = 'desserts' | 'subrecipes' | 'ingredients' | 'orders' | 'tools';
 
@@ -23,6 +24,7 @@ const TAB_META: Record<TabId, { label: string; title: string }> = {
 export function App() {
   const [data, setData] = useState<AppData>(() => loadAppData());
   const [activeTab, setActiveTab] = useState<TabId>('desserts');
+  const [printPayload, setPrintPayload] = useState<PrintPayload | null>(null);
   const [pendingOrderDraft, setPendingOrderDraft] = useState<{
     dessert: Dessert;
     scaleFactor: number;
@@ -225,6 +227,13 @@ export function App() {
     setData(SEED_DATA);
   };
 
+  const handlePrintTechCard = (payload: PrintPayload) => {
+    setPrintPayload(payload);
+    setTimeout(() => {
+      window.print();
+    }, 120);
+  };
+
   const navItems: Array<{ id: TabId; icon: React.ComponentType<{ className?: string }>; badge?: number }> = [
     { id: 'desserts', icon: Cake },
     { id: 'subrecipes', icon: Layers },
@@ -234,7 +243,8 @@ export function App() {
   ];
 
   return (
-    <div className="min-h-dvh bg-[#FAF7F2] text-[#231914] flex flex-col">
+    <>
+      <div className="no-print min-h-dvh bg-[#FAF7F2] text-[#231914] flex flex-col">
       {/* Top App Bar */}
       <header className="sticky top-0 z-30 bg-[#FAF7F2]/92 backdrop-blur-md border-b border-[#E8DFD3]/80">
         <div className="max-w-xl mx-auto px-4 h-15 flex items-center justify-between">
@@ -263,6 +273,7 @@ export function App() {
             settings={data.settings}
             onSave={handleSaveDessert}
             onDelete={handleDeleteDessert}
+            onPrintTechCard={(payload) => handlePrintTechCard({ type: 'dessert', ...payload })}
             onCreateOrderFromDessert={(payload) => {
               setPendingOrderDraft(payload);
               setActiveTab('orders');
@@ -277,6 +288,7 @@ export function App() {
             currency={data.settings.currency}
             onSave={handleSaveSubRecipe}
             onDelete={handleDeleteSubRecipe}
+            onPrintTechCard={(subRecipe) => handlePrintTechCard({ type: 'subrecipe', subRecipe })}
           />
         )}
 
@@ -363,7 +375,15 @@ export function App() {
           })}
         </div>
       </nav>
-    </div>
+      </div>
+
+      <TechCardPrintView
+        payload={printPayload}
+        subRecipes={data.subRecipes}
+        ingredients={data.ingredients}
+        settings={data.settings}
+      />
+    </>
   );
 }
 

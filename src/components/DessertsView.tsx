@@ -3,8 +3,10 @@ import {
   Cake,
   Check,
   Copy,
+  Flame,
   Pencil,
   Plus,
+  Printer,
   Scale,
   Search,
   ShoppingBag,
@@ -40,6 +42,11 @@ interface DessertsViewProps {
   settings: AppSettings;
   onSave: (dessert: Dessert) => void;
   onDelete: (id: string) => void;
+  onPrintTechCard: (payload: {
+    dessert: Dessert;
+    scaleFactor: number;
+    targetDiameterCm?: number;
+  }) => void;
   onCreateOrderFromDessert: (payload: {
     dessert: Dessert;
     scaleFactor: number;
@@ -67,6 +74,7 @@ export const DessertsView: React.FC<DessertsViewProps> = ({
   settings,
   onSave,
   onDelete,
+  onPrintTechCard,
   onCreateOrderFromDessert,
 }) => {
   const [search, setSearch] = useState('');
@@ -303,6 +311,7 @@ export const DessertsView: React.FC<DessertsViewProps> = ({
       `Себестоимость (продукты + упаковка + ЖКХ): ${formatMoney(calc.directCost, settings.currency)}`,
       `Цена для клиента: ${formatMoney(calc.sellingPrice, settings.currency)} (${formatMoney(calc.pricePerKg, settings.currency)}/кг)`,
       `Заработок на руки: ${formatMoney(calc.netProfit, settings.currency)} (${Math.round(calc.marginPercent)}%)`,
+      `КБЖУ на 100 г: ${calc.nutritionPer100g.kcal} ккал (Б ${calc.nutritionPer100g.protein} · Ж ${calc.nutritionPer100g.fat} · У ${calc.nutritionPer100g.carbs})`,
     ];
     navigator.clipboard?.writeText(lines.join('\n'));
     setCopiedId(dessert.id);
@@ -449,15 +458,33 @@ export const DessertsView: React.FC<DessertsViewProps> = ({
               <button
                 type="button"
                 onClick={() => openEdit(viewingDessert)}
-                className="h-11 px-3.5 rounded-2xl border border-[#E8DFD3] bg-[#FAF7F2] text-[#231914] text-sm font-medium flex items-center gap-1.5"
+                className="h-11 px-3 rounded-2xl border border-[#E8DFD3] bg-[#FAF7F2] text-[#231914] text-sm font-medium flex items-center gap-1.5"
+                title="Редактировать"
               >
                 <Pencil className="w-4 h-4" />
-                <span>Изменить</span>
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  onPrintTechCard({
+                    dessert: viewingDessert,
+                    scaleFactor: activeScaleFactor,
+                    targetDiameterCm:
+                      scaleMode === 'diameter'
+                        ? parseFloat(targetDiameterCm) || viewingDessert.baseDiameterCm
+                        : viewingDessert.baseDiameterCm,
+                  })
+                }
+                className="h-11 px-3 rounded-2xl border border-[#E8DFD3] bg-[#FAF7F2] text-[#231914] text-xs font-semibold flex items-center gap-1.5 active:scale-95"
+                title="Печать техкарты / Сохранить PDF"
+              >
+                <Printer className="w-4 h-4 text-[#C85A32]" />
+                <span>ТТК</span>
               </button>
               <button
                 type="button"
                 onClick={() => handleCopySummary(viewingDessert, viewingCalc)}
-                className="h-11 w-11 rounded-2xl border border-[#E8DFD3] bg-[#FAF7F2] text-[#73635A] flex items-center justify-center"
+                className="h-11 w-11 rounded-2xl border border-[#E8DFD3] bg-[#FAF7F2] text-[#73635A] flex items-center justify-center shrink-0"
                 title="Скопировать расчет"
               >
                 {copiedId === viewingDessert.id ? (
@@ -693,6 +720,52 @@ export const DessertsView: React.FC<DessertsViewProps> = ({
                     {formatMoney(viewingCalc.pricePerPortion, settings.currency)}
                   </div>
                 </div>
+              </div>
+            </div>
+
+            {/* Nutrition (КБЖУ) */}
+            <div className="bg-white rounded-2xl border border-[#E8DFD3] p-4 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-[#231914]">
+                  <Flame className="w-4 h-4 text-[#C85A32]" />
+                  <span>Калорийность и КБЖУ</span>
+                </div>
+                <span className="text-[11px] font-semibold text-[#C85A32] tabular-nums">
+                  {viewingCalc.nutritionPer100g.kcal} ккал / 100 г
+                </span>
+              </div>
+
+              <div className="grid grid-cols-4 gap-2 text-center">
+                <div className="rounded-xl bg-[#FAF7F2] py-2 px-1">
+                  <div className="text-[10px] text-[#73635A]">Ккал</div>
+                  <div className="text-xs font-bold text-[#231914] tabular-nums mt-0.5">
+                    {viewingCalc.nutritionPer100g.kcal}
+                  </div>
+                </div>
+                <div className="rounded-xl bg-[#FAF7F2] py-2 px-1">
+                  <div className="text-[10px] text-[#73635A]">Белки</div>
+                  <div className="text-xs font-bold text-[#231914] tabular-nums mt-0.5">
+                    {viewingCalc.nutritionPer100g.protein} г
+                  </div>
+                </div>
+                <div className="rounded-xl bg-[#FAF7F2] py-2 px-1">
+                  <div className="text-[10px] text-[#73635A]">Жиры</div>
+                  <div className="text-xs font-bold text-[#231914] tabular-nums mt-0.5">
+                    {viewingCalc.nutritionPer100g.fat} г
+                  </div>
+                </div>
+                <div className="rounded-xl bg-[#FAF7F2] py-2 px-1">
+                  <div className="text-[10px] text-[#73635A]">Углеводы</div>
+                  <div className="text-xs font-bold text-[#231914] tabular-nums mt-0.5">
+                    {viewingCalc.nutritionPer100g.carbs} г
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between text-[11px] text-[#73635A] pt-1 border-t border-[#F3ECE2] tabular-nums">
+                <span>
+                  1 порция: <strong className="text-[#231914]">{viewingCalc.nutritionPerPortion.kcal} ккал</strong> (Б {viewingCalc.nutritionPerPortion.protein} · Ж {viewingCalc.nutritionPerPortion.fat} · У {viewingCalc.nutritionPerPortion.carbs})
+                </span>
               </div>
             </div>
 

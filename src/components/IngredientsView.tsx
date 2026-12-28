@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Check, Package, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import type { Ingredient, IngredientCategory, UnitType } from '../types';
-import { getIngredientUnitPrice } from '../utils/calculations';
+import { getIngredientNutritionPer100, getIngredientUnitPrice } from '../utils/calculations';
 import {
   formatAmount,
   formatMoney,
@@ -60,6 +60,10 @@ export const IngredientsView: React.FC<IngredientsViewProps> = ({
   const [packSize, setPackSize] = useState('1000');
   const [packPrice, setPackPrice] = useState('');
   const [stockAmount, setStockAmount] = useState('0');
+  const [kcal, setKcal] = useState('');
+  const [protein, setProtein] = useState('');
+  const [fat, setFat] = useState('');
+  const [carbs, setCarbs] = useState('');
   const [supplier, setSupplier] = useState('');
 
   const stockSummary = useMemo(() => {
@@ -106,6 +110,10 @@ export const IngredientsView: React.FC<IngredientsViewProps> = ({
     setPackSize(defaultCat === 'packaging' ? '1' : '1000');
     setPackPrice('');
     setStockAmount('0');
+    setKcal('');
+    setProtein('');
+    setFat('');
+    setCarbs('');
     setSupplier('');
     setIsModalOpen(true);
   };
@@ -118,6 +126,11 @@ export const IngredientsView: React.FC<IngredientsViewProps> = ({
     setPackSize(String(ing.packSize));
     setPackPrice(String(ing.packPrice));
     setStockAmount(String(Math.round((ing.stockAmount ?? 0) * 10) / 10));
+    const nut = ing.nutritionPer100 ?? getIngredientNutritionPer100(ing);
+    setKcal(nut.kcal > 0 ? String(nut.kcal) : '');
+    setProtein(nut.protein > 0 ? String(nut.protein) : '');
+    setFat(nut.fat > 0 ? String(nut.fat) : '');
+    setCarbs(nut.carbs > 0 ? String(nut.carbs) : '');
     setSupplier(ing.supplier ?? '');
     setIsModalOpen(true);
   };
@@ -129,6 +142,14 @@ export const IngredientsView: React.FC<IngredientsViewProps> = ({
     const stockNum = parseFloat(stockAmount.replace(',', '.'));
     if (!name.trim() || isNaN(sizeNum) || sizeNum <= 0 || isNaN(priceNum) || priceNum < 0) return;
 
+    const parsedKcal = parseFloat(kcal.replace(',', '.'));
+    const parsedP = parseFloat(protein.replace(',', '.'));
+    const parsedF = parseFloat(fat.replace(',', '.'));
+    const parsedC = parseFloat(carbs.replace(',', '.'));
+    const hasCustomNut =
+      category !== 'packaging' &&
+      (!isNaN(parsedKcal) || !isNaN(parsedP) || !isNaN(parsedF) || !isNaN(parsedC));
+
     onSave({
       id: editing?.id ?? generateId('ing'),
       name: name.trim(),
@@ -137,6 +158,14 @@ export const IngredientsView: React.FC<IngredientsViewProps> = ({
       packSize: sizeNum,
       packPrice: priceNum,
       stockAmount: isNaN(stockNum) || stockNum < 0 ? 0 : stockNum,
+      nutritionPer100: hasCustomNut
+        ? {
+            kcal: Math.max(0, isNaN(parsedKcal) ? 0 : parsedKcal),
+            protein: Math.max(0, isNaN(parsedP) ? 0 : parsedP),
+            fat: Math.max(0, isNaN(parsedF) ? 0 : parsedF),
+            carbs: Math.max(0, isNaN(parsedC) ? 0 : parsedC),
+          }
+        : undefined,
       supplier: supplier.trim() || undefined,
       updatedAt: new Date().toISOString(),
     });
@@ -587,6 +616,68 @@ export const IngredientsView: React.FC<IngredientsViewProps> = ({
               className="w-full h-10 px-3 rounded-xl bg-[#FAF7F2] border border-[#E8DFD3] text-sm font-semibold tabular-nums focus:outline-none focus:border-[#26734D]"
             />
           </div>
+
+          {category !== 'packaging' && (
+            <div className="bg-white rounded-2xl border border-[#E8DFD3] p-3.5 space-y-2">
+              <div className="text-xs font-medium text-[#231914]">
+                КБЖУ на 100 г (необязательно — для базовых продуктов считается само)
+              </div>
+              <div className="grid grid-cols-4 gap-2">
+                <div>
+                  <label className="block text-[10px] text-[#73635A] mb-1">Ккал</label>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    step="any"
+                    min="0"
+                    value={kcal}
+                    onChange={(e) => setKcal(e.target.value)}
+                    placeholder="0"
+                    className="w-full h-9 px-2 rounded-xl bg-[#FAF7F2] border border-[#E8DFD3] text-xs text-right tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] text-[#73635A] mb-1">Белки</label>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    step="any"
+                    min="0"
+                    value={protein}
+                    onChange={(e) => setProtein(e.target.value)}
+                    placeholder="0"
+                    className="w-full h-9 px-2 rounded-xl bg-[#FAF7F2] border border-[#E8DFD3] text-xs text-right tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] text-[#73635A] mb-1">Жиры</label>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    step="any"
+                    min="0"
+                    value={fat}
+                    onChange={(e) => setFat(e.target.value)}
+                    placeholder="0"
+                    className="w-full h-9 px-2 rounded-xl bg-[#FAF7F2] border border-[#E8DFD3] text-xs text-right tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] text-[#73635A] mb-1">Углеводы</label>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    step="any"
+                    min="0"
+                    value={carbs}
+                    onChange={(e) => setCarbs(e.target.value)}
+                    placeholder="0"
+                    className="w-full h-9 px-2 rounded-xl bg-[#FAF7F2] border border-[#E8DFD3] text-xs text-right tabular-nums"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
 
           <div>
             <label className="block text-xs font-medium text-[#73635A] mb-1.5">
