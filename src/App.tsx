@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Cake, Calculator, ClipboardList, Layers, Package } from 'lucide-react';
 import type { AppData, AppSettings, Dessert, Ingredient, Order, SubRecipe } from './types';
 import { SEED_DATA } from './data/seedData';
+import { getOrderIngredientRequirements } from './utils/calculations';
 import { loadAppData, saveAppData } from './utils/storage';
 import { DessertsView } from './components/DessertsView';
 import { SubRecipesView } from './components/SubRecipesView';
@@ -132,6 +133,72 @@ export function App() {
     setData((prev) => ({ ...prev, checkedShoppingIds: [] }));
   };
 
+  const handleAddStockBatch = (additions: Array<{ ingredientId: string; amount: number }>) => {
+    if (additions.length === 0) return;
+    const addMap = new Map<string, number>();
+    for (const item of additions) {
+      if (item.amount > 0) {
+        addMap.set(item.ingredientId, (addMap.get(item.ingredientId) ?? 0) + item.amount);
+      }
+    }
+    setData((prev) => ({
+      ...prev,
+      ingredients: prev.ingredients.map((ing) => {
+        const delta = addMap.get(ing.id);
+        if (!delta) return ing;
+        const nextStock = Math.round(((ing.stockAmount ?? 0) + delta) * 10) / 10;
+        return { ...ing, stockAmount: nextStock, updatedAt: new Date().toISOString() };
+      }),
+      checkedShoppingIds: prev.checkedShoppingIds.filter((id) => !addMap.has(id)),
+    }));
+  };
+
+  const handleDeductOrderStock = (orderId: string) => {
+    setData((prev) => {
+      const order = prev.orders.find((o) => o.id === orderId);
+      if (!order || order.stockDeducted) return prev;
+
+      const dessertsMap = new Map(prev.desserts.map((d) => [d.id, d]));
+      const subRecipesMap = new Map(prev.subRecipes.map((s) => [s.id, s]));
+      const ingredientsMap = new Map(prev.ingredients.map((i) => [i.id, i]));
+      const reqs = getOrderIngredientRequirements(order, dessertsMap, subRecipesMap, ingredientsMap);
+
+      return {
+        ...prev,
+        ingredients: prev.ingredients.map((ing) => {
+          const used = reqs.get(ing.id);
+          if (!used) return ing;
+          const nextStock = Math.max(0, Math.round(((ing.stockAmount ?? 0) - used) * 10) / 10);
+          return { ...ing, stockAmount: nextStock, updatedAt: new Date().toISOString() };
+        }),
+        orders: prev.orders.map((o) => (o.id === orderId ? { ...o, stockDeducted: true } : o)),
+      };
+    });
+  };
+
+  const handleRestoreOrderStock = (orderId: string) => {
+    setData((prev) => {
+      const order = prev.orders.find((o) => o.id === orderId);
+      if (!order || !order.stockDeducted) return prev;
+
+      const dessertsMap = new Map(prev.desserts.map((d) => [d.id, d]));
+      const subRecipesMap = new Map(prev.subRecipes.map((s) => [s.id, s]));
+      const ingredientsMap = new Map(prev.ingredients.map((i) => [i.id, i]));
+      const reqs = getOrderIngredientRequirements(order, dessertsMap, subRecipesMap, ingredientsMap);
+
+      return {
+        ...prev,
+        ingredients: prev.ingredients.map((ing) => {
+          const used = reqs.get(ing.id);
+          if (!used) return ing;
+          const nextStock = Math.round(((ing.stockAmount ?? 0) + used) * 10) / 10;
+          return { ...ing, stockAmount: nextStock, updatedAt: new Date().toISOString() };
+        }),
+        orders: prev.orders.map((o) => (o.id === orderId ? { ...o, stockDeducted: false } : o)),
+      };
+    });
+  };
+
   const handleUpdateSettings = (settings: AppSettings) => {
     setData((prev) => ({ ...prev, settings }));
   };
@@ -222,6 +289,9 @@ export function App() {
             onDeleteOrder={handleDeleteOrder}
             onToggleShoppingItem={handleToggleShoppingItem}
             onResetShoppingChecks={handleResetShoppingChecks}
+            onAddStockBatch={handleAddStockBatch}
+            onDeductOrderStock={handleDeductOrderStock}
+            onRestoreOrderStock={handleRestoreOrderStock}
           />
         )}
 

@@ -6,6 +6,9 @@ import {
   Circle,
   ClipboardList,
   Copy,
+  PackageCheck,
+  PackageMinus,
+  PackagePlus,
   Pencil,
   Phone,
   Plus,
@@ -54,6 +57,9 @@ interface OrdersViewProps {
   onDeleteOrder: (id: string) => void;
   onToggleShoppingItem: (ingredientId: string) => void;
   onResetShoppingChecks: () => void;
+  onAddStockBatch: (additions: Array<{ ingredientId: string; amount: number }>) => void;
+  onDeductOrderStock: (orderId: string) => void;
+  onRestoreOrderStock: (orderId: string) => void;
 }
 
 const STATUS_BADGE_STYLES: Record<OrderStatus, string> = {
@@ -76,11 +82,16 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
   onDeleteOrder,
   onToggleShoppingItem,
   onResetShoppingChecks,
+  onAddStockBatch,
+  onDeductOrderStock,
+  onRestoreOrderStock,
 }) => {
   const [subTab, setSubTab] = useState<'orders' | 'shopping'>('orders');
   const [statusFilter, setStatusFilter] = useState<'active' | 'all' | 'done'>('active');
   const [excludedOrderIds, setExcludedOrderIds] = useState<string[]>([]);
+  const [subtractStock, setSubtractStock] = useState(true);
   const [copiedShop, setCopiedShop] = useState(false);
+  const [stockAddedToast, setStockAddedToast] = useState<string | null>(null);
 
   // Order editor state
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -192,9 +203,17 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
         selectedOrdersForShopping,
         dessertsMap,
         subRecipesMap,
-        ingredientsMap
+        ingredientsMap,
+        subtractStock
       ),
-    [selectedOrdersForShopping, dessertsMap, subRecipesMap, ingredientsMap]
+    [selectedOrdersForShopping, dessertsMap, subRecipesMap, ingredientsMap, subtractStock]
+  );
+
+  const itemsToBuy = useMemo(() => shoppingList.filter((i) => i.toBuyAmount > 0), [shoppingList]);
+
+  const checkedToBuyItems = useMemo(
+    () => itemsToBuy.filter((i) => checkedShoppingIds.includes(i.ingredientId)),
+    [itemsToBuy, checkedShoppingIds]
   );
 
   const shoppingTotals = useMemo(() => {
@@ -202,6 +221,11 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
     const packsCost = shoppingList.reduce((acc, i) => acc + i.packPurchaseCost, 0);
     return { exactCost, packsCost };
   }, [shoppingList]);
+
+  const showToast = (msg: string) => {
+    setStockAddedToast(msg);
+    setTimeout(() => setStockAddedToast(null), 2600);
+  };
 
   const openCreateOrder = () => {
     setEditingOrder(null);
@@ -257,8 +281,12 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     if (!clientName.trim()) return;
+    const orderId = editingOrder?.id ?? generateId('ord');
+    const wasDone = editingOrder?.status === 'done';
+    const alreadyDeducted = editingOrder?.stockDeducted ?? false;
+
     onSaveOrder({
-      id: editingOrder?.id ?? generateId('ord'),
+      id: orderId,
       clientName: clientName.trim(),
       clientPhone: clientPhone.trim() || undefined,
       dueDate,
@@ -266,10 +294,17 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
       status,
       items,
       prepayment: parseFloat(prepayment.replace(',', '.')) || 0,
+      stockDeducted: alreadyDeducted,
       notes: notes.trim() || undefined,
       createdAt: editingOrder?.createdAt ?? new Date().toISOString(),
     });
     setIsModalOpen(false);
+
+    if (status === 'done' && !wasDone && !alreadyDeducted && items.length > 0) {
+      if (window.confirm('Заказ переведен в «Выдан». Списать израсходованные продукты и упаковку со склада?')) {
+        onDeductOrderStock(orderId);
+      }
+    }
   };
 
   const cycleOrderStatus = (order: Order) => {
@@ -277,15 +312,39 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
     const idx = flow.indexOf(order.status);
     const next = flow[(idx + 1) % flow.length];
     onSaveOrder({ ...order, status: next });
+
+    if (next === 'done' && !order.stockDeducted && order.items.length > 0) {
+      if (window.confirm(`Заказ для «${order.clientName}» выдан! Списать израсходованные продукты со склада?`)) {
+        onDeductOrderStock(order.id);
+      }
+    }
+  };
+
+  const handleAddCheckedToStock = () => {
+    if (checkedToBuyItems.length === 0) return;
+    onAddStockBatch(
+      checkedToBuyItems.map((item) => ({
+        ingredientId: item.ingredientId,
+        amount: item.packsNeeded * item.packSize,
+      }))
+    );
+    showToast(`Зачислено на склад: ${checkedToBuyItems.length} поз.`);
+  };
+
+  const handleAddSingleToStock = (item: (typeof shoppingList)[number]) => {
+    const addAmount = item.packsNeeded * item.packSize;
+    if (addAmount <= 0) return;
+    onAddStockBatch([{ ingredientId: item.ingredientId, amount: addAmount }]);
+    showToast(`+${formatAmount(addAmount, item.unit)} «${item.name}» на склад`);
   };
 
   const copyShoppingList = () => {
     const lines = [
       `🛒 Список закупок (${selectedOrdersForShopping.length} заказ.)`,
       '',
-      ...shoppingList.map((item) => {
+      ...itemsToBuy.map((item) => {
         const checked = checkedShoppingIds.includes(item.ingredientId) ? '✅' : '▫️';
-        return `${checked} ${item.name} — ${formatAmount(item.totalAmount, item.unit)} (${item.packsNeeded} уп. по ${item.packSize} ${UNIT_LABELS[item.unit]})`;
+        return `${checked} ${item.name} — ${formatAmount(item.toBuyAmount, item.unit)} (${item.packsNeeded} уп. по ${item.packSize} ${UNIT_LABELS[item.unit]})`;
       }),
       '',
       `Ориентир по чеку (в упаковках): ~${formatMoney(shoppingTotals.packsCost, settings.currency)}`,
@@ -319,7 +378,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
           }`}
         >
           <ShoppingCart className="w-4 h-4" />
-          <span>Закупки ({shoppingList.length})</span>
+          <span>Закупки ({itemsToBuy.length})</span>
         </button>
       </div>
 
@@ -486,6 +545,36 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                     {order.notes && (
                       <p className="text-xs text-[#73635A] leading-relaxed">{order.notes}</p>
                     )}
+
+                    {/* Stock deduction bar */}
+                    {order.items.length > 0 && (order.status === 'done' || order.stockDeducted) && (
+                      <div className="pt-2 border-t border-[#F3ECE2] flex items-center justify-between gap-2">
+                        {order.stockDeducted ? (
+                          <>
+                            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#26734D]">
+                              <PackageCheck className="w-4 h-4" />
+                              <span>Продукты списаны со склада</span>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => onRestoreOrderStock(order.id)}
+                              className="text-[11px] font-medium text-[#73635A] hover:text-[#231914] underline"
+                            >
+                              Вернуть
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => onDeductOrderStock(order.id)}
+                            className="w-full h-9 rounded-xl bg-[#FAF7F2] border border-[#E8DFD3] hover:border-[#C85A32] text-xs font-semibold text-[#231914] flex items-center justify-center gap-1.5 active:scale-[0.99] transition"
+                          >
+                            <PackageMinus className="w-4 h-4 text-[#C85A32]" />
+                            <span>Списать израсходованные продукты со склада</span>
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -495,12 +584,31 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
       ) : (
         /* Shopping List Tab */
         <div className="space-y-4">
-          {/* Order selector chips */}
+          {stockAddedToast && (
+            <div className="px-4 py-2.5 rounded-2xl bg-[#26734D] text-white text-xs font-semibold flex items-center gap-2 shadow-sm">
+              <PackageCheck className="w-4 h-4 shrink-0" />
+              <span>{stockAddedToast}</span>
+            </div>
+          )}
+
+          {/* Order selector chips + subtract stock toggle */}
           {activeOrders.length > 0 && (
-            <div className="bg-white rounded-2xl border border-[#E8DFD3] p-3.5 space-y-2">
-              <div className="text-xs font-semibold text-[#231914]">
-                Учитывать активные заказы ({selectedOrdersForShopping.length} из{' '}
-                {activeOrders.length})
+            <div className="bg-white rounded-2xl border border-[#E8DFD3] p-3.5 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-xs font-semibold text-[#231914]">
+                  Активные заказы ({selectedOrdersForShopping.length} из {activeOrders.length})
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSubtractStock((v) => !v)}
+                  className={`px-2.5 py-1 rounded-xl text-[11px] font-semibold transition ${
+                    subtractStock
+                      ? 'bg-[#E8F5EE] text-[#26734D]'
+                      : 'bg-[#F3ECE2] text-[#73635A]'
+                  }`}
+                >
+                  {subtractStock ? '✓ Вычитать склад' : 'Без учёта склада'}
+                </button>
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {activeOrders.map((order) => {
@@ -529,37 +637,50 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
           )}
 
           {/* Budget Summary + Actions */}
-          <div className="bg-white rounded-2xl border border-[#E8DFD3] p-4 flex items-center justify-between gap-3">
-            <div>
-              <div className="text-[11px] text-[#73635A]">Бюджет закупки (в пачках)</div>
-              <div className="text-xl font-bold text-[#231914] tabular-nums">
-                ~{formatMoney(shoppingTotals.packsCost, settings.currency)}
+          <div className="bg-white rounded-2xl border border-[#E8DFD3] p-4 space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <div className="text-[11px] text-[#73635A]">Докупить (в пачках)</div>
+                <div className="text-xl font-bold text-[#231914] tabular-nums">
+                  ~{formatMoney(shoppingTotals.packsCost, settings.currency)}
+                </div>
+                <div className="text-[11px] text-[#73635A] tabular-nums">
+                  по точным граммовкам: {formatMoney(shoppingTotals.exactCost, settings.currency)}
+                </div>
               </div>
-              <div className="text-[11px] text-[#73635A] tabular-nums">
-                по точным граммовкам: {formatMoney(shoppingTotals.exactCost, settings.currency)}
-              </div>
-            </div>
-            <div className="flex items-center gap-1.5">
-              {checkedShoppingIds.length > 0 && (
+              <div className="flex items-center gap-1.5">
+                {checkedShoppingIds.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={onResetShoppingChecks}
+                    className="h-10 w-10 rounded-xl bg-[#F3ECE2] text-[#73635A] flex items-center justify-center active:scale-95"
+                    title="Сбросить галочки"
+                  >
+                    <RotateCcw className="w-4 h-4" />
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={onResetShoppingChecks}
-                  className="h-10 w-10 rounded-xl bg-[#F3ECE2] text-[#73635A] flex items-center justify-center active:scale-95"
-                  title="Сбросить галочки"
+                  onClick={copyShoppingList}
+                  disabled={itemsToBuy.length === 0}
+                  className="h-10 px-3.5 rounded-xl bg-[#C85A32] disabled:opacity-40 text-white text-xs font-semibold flex items-center gap-1.5 active:scale-95 transition"
                 >
-                  <RotateCcw className="w-4 h-4" />
+                  {copiedShop ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                  <span>{copiedShop ? 'Скопировано' : 'Список'}</span>
                 </button>
-              )}
+              </div>
+            </div>
+
+            {checkedToBuyItems.length > 0 && (
               <button
                 type="button"
-                onClick={copyShoppingList}
-                disabled={shoppingList.length === 0}
-                className="h-10 px-3.5 rounded-xl bg-[#C85A32] disabled:opacity-40 text-white text-xs font-semibold flex items-center gap-1.5 active:scale-95 transition"
+                onClick={handleAddCheckedToStock}
+                className="w-full h-10 rounded-xl bg-[#26734D] hover:bg-[#1E5D3E] text-white text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-[0.99] transition"
               >
-                {copiedShop ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                <span>{copiedShop ? 'Скопировано' : 'Список'}</span>
+                <PackagePlus className="w-4 h-4" />
+                <span>Зачислить отмеченные на склад ({checkedToBuyItems.length})</span>
               </button>
-            </div>
+            )}
           </div>
 
           {shoppingList.length === 0 ? (
@@ -573,22 +694,55 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
           ) : (
             <div className="bg-white rounded-2xl border border-[#E8DFD3] divide-y divide-[#F3ECE2] overflow-hidden">
               {shoppingList.map((item) => {
+                const isCoveredByStock = item.toBuyAmount <= 0;
                 const checked = checkedShoppingIds.includes(item.ingredientId);
+
+                if (isCoveredByStock) {
+                  return (
+                    <div
+                      key={item.ingredientId}
+                      className="px-4 py-3 flex items-center justify-between gap-3 bg-[#E8F5EE]/40"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="text-sm font-medium text-[#231914] truncate">
+                          {item.name}
+                        </div>
+                        <div className="text-[11px] text-[#26734D] tabular-nums mt-0.5">
+                          На складе {formatAmount(item.inStock, item.unit)} · нужно{' '}
+                          {formatAmount(item.totalAmount, item.unit)}
+                        </div>
+                      </div>
+                      <span className="px-2.5 py-1 rounded-xl bg-[#E8F5EE] text-[#26734D] text-[11px] font-semibold shrink-0">
+                        Есть на складе ✓
+                      </span>
+                    </div>
+                  );
+                }
+
                 return (
-                  <button
+                  <div
                     key={item.ingredientId}
-                    type="button"
-                    onClick={() => onToggleShoppingItem(item.ingredientId)}
-                    className={`w-full px-4 py-3 flex items-center gap-3 text-left transition ${
-                      checked ? 'bg-[#FAF7F2]/70 opacity-60' : 'hover:bg-[#FAF7F2]/40'
+                    className={`px-3.5 py-3 flex items-center gap-2.5 transition ${
+                      checked ? 'bg-[#FAF7F2]/80' : ''
                     }`}
                   >
-                    {checked ? (
-                      <CheckCircle2 className="w-5 h-5 text-[#26734D] shrink-0" />
-                    ) : (
-                      <Circle className="w-5 h-5 text-[#C7BBAE] shrink-0" />
-                    )}
-                    <div className="min-w-0 flex-1">
+                    <button
+                      type="button"
+                      onClick={() => onToggleShoppingItem(item.ingredientId)}
+                      className="shrink-0 p-0.5"
+                      aria-label="Отметить купленным"
+                    >
+                      {checked ? (
+                        <CheckCircle2 className="w-5 h-5 text-[#26734D]" />
+                      ) : (
+                        <Circle className="w-5 h-5 text-[#C7BBAE]" />
+                      )}
+                    </button>
+
+                    <div
+                      className={`min-w-0 flex-1 cursor-pointer ${checked ? 'opacity-60' : ''}`}
+                      onClick={() => onToggleShoppingItem(item.ingredientId)}
+                    >
                       <div
                         className={`text-sm font-medium truncate ${
                           checked ? 'line-through text-[#73635A]' : 'text-[#231914]'
@@ -596,23 +750,41 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                       >
                         {item.name}
                       </div>
-                      <div className="text-[11px] text-[#73635A] mt-0.5 flex items-center gap-1.5">
+                      <div className="text-[11px] text-[#73635A] mt-0.5 flex flex-wrap items-center gap-x-1.5">
                         <span>{INGREDIENT_CATEGORY_LABELS[item.category]}</span>
                         <span>•</span>
                         <span className="tabular-nums">
-                          {item.packsNeeded} уп. (по {item.packSize} {UNIT_LABELS[item.unit]})
+                          {item.packsNeeded} уп. по {item.packSize} {UNIT_LABELS[item.unit]}
                         </span>
                       </div>
+                      {subtractStock && item.inStock > 0 && (
+                        <div className="text-[11px] text-[#26734D] tabular-nums mt-0.5">
+                          на складе {formatAmount(item.inStock, item.unit)} из{' '}
+                          {formatAmount(item.totalAmount, item.unit)}
+                        </div>
+                      )}
                     </div>
-                    <div className="text-right shrink-0 tabular-nums">
-                      <div className="text-sm font-bold text-[#231914]">
-                        {formatAmount(item.totalAmount, item.unit)}
+
+                    <div className="text-right shrink-0 flex items-center gap-2">
+                      <div className={`tabular-nums ${checked ? 'opacity-60' : ''}`}>
+                        <div className="text-sm font-bold text-[#231914]">
+                          {formatAmount(item.toBuyAmount, item.unit)}
+                        </div>
+                        <div className="text-[11px] text-[#73635A]">
+                          ~{formatMoney(item.packPurchaseCost, settings.currency)}
+                        </div>
                       </div>
-                      <div className="text-[11px] text-[#73635A]">
-                        ~{formatMoney(item.packPurchaseCost, settings.currency)}
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleAddSingleToStock(item)}
+                        title={`Зачислить ${item.packsNeeded} уп. на склад`}
+                        className="h-9 px-2.5 rounded-xl bg-[#E8F5EE] hover:bg-[#D5ECDF] text-[#26734D] text-[11px] font-semibold flex items-center gap-1 active:scale-95 transition"
+                      >
+                        <PackagePlus className="w-3.5 h-3.5" />
+                        <span>+{item.packsNeeded}</span>
+                      </button>
                     </div>
-                  </button>
+                  </div>
                 );
               })}
             </div>
@@ -667,7 +839,9 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-[#73635A] mb-1.5">Дата выдачи *</label>
+              <label className="block text-xs font-medium text-[#73635A] mb-1.5">
+                Дата выдачи *
+              </label>
               <input
                 type="date"
                 required

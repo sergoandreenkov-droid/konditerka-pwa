@@ -17,6 +17,7 @@ export interface Ingredient {
   unit: UnitType;
   packSize: number; // e.g., 180 g, 1000 ml, 10 pcs
   packPrice: number; // price per pack in currency
+  stockAmount?: number; // current leftover stock in `unit` (g, ml, pcs)
   supplier?: string;
   updatedAt: string;
 }
@@ -88,6 +89,7 @@ export interface Order {
   status: OrderStatus;
   items: OrderItem[];
   prepayment: number;
+  stockDeducted?: boolean; // whether ingredients were deducted from stock
   notes?: string;
   createdAt: string;
 }
@@ -170,10 +172,12 @@ export interface ShoppingListItem {
   name: string;
   category: IngredientCategory;
   unit: UnitType;
-  totalAmount: number;
+  totalAmount: number; // total required by selected orders
+  inStock: number; // available in stock
+  toBuyAmount: number; // max(0, totalAmount - inStock) when using stock
   packSize: number;
-  packsNeeded: number;
-  estimatedCost: number; // proportional to needed amount
-  packPurchaseCost: number; // buying full packs
+  packsNeeded: number; // packs to buy based on toBuyAmount
+  estimatedCost: number; // proportional to toBuyAmount
+  packPurchaseCost: number; // buying full packs for toBuyAmount
   supplier?: string;
 }

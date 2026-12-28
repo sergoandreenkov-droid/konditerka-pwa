@@ -217,12 +217,12 @@ export function calculatePanScaleFactor(from: PanShape, to: PanShape): number {
   return (toArea / fromArea) * heightRatio;
 }
 
-export function generateShoppingList(
-  orders: Order[],
+export function getOrderIngredientRequirements(
+  order: Order,
   dessertsMap: Map<string, Dessert>,
   subRecipesMap: Map<string, SubRecipe>,
   ingredientsMap: Map<string, Ingredient>
-): ShoppingListItem[] {
+): Map<string, number> {
   const totals = new Map<string, number>();
 
   const addUsage = (ingredientId: string, amount: number) => {
@@ -230,35 +230,57 @@ export function generateShoppingList(
     totals.set(ingredientId, (totals.get(ingredientId) ?? 0) + amount);
   };
 
+  for (const orderItem of order.items) {
+    const dessert = dessertsMap.get(orderItem.dessertId);
+    if (!dessert) continue;
+
+    const qty = orderItem.quantity || 1;
+    const scale = orderItem.scaleFactor || 1;
+
+    // Expand sub-recipes into base ingredients proportionally to yieldWeightG
+    for (const subUsage of dessert.subRecipes) {
+      const sub = subRecipesMap.get(subUsage.subRecipeId);
+      if (!sub) continue;
+
+      const subCalc = calculateSubRecipe(sub, ingredientsMap);
+      const neededSubWeight = subUsage.weightG * scale * qty;
+      const ratio = neededSubWeight / subCalc.yieldWeightG;
+
+      for (const ingUsage of sub.items) {
+        addUsage(ingUsage.ingredientId, ingUsage.amount * ratio);
+      }
+    }
+
+    // Direct ingredients & packaging
+    for (const ingUsage of dessert.ingredients) {
+      const ing = ingredientsMap.get(ingUsage.ingredientId);
+      const isPackPcs = ing?.category === 'packaging' && ing.unit === 'pcs';
+      const amountPerUnit = isPackPcs ? ingUsage.amount : ingUsage.amount * scale;
+      addUsage(ingUsage.ingredientId, amountPerUnit * qty);
+    }
+  }
+
+  return totals;
+}
+
+export function generateShoppingList(
+  orders: Order[],
+  dessertsMap: Map<string, Dessert>,
+  subRecipesMap: Map<string, SubRecipe>,
+  ingredientsMap: Map<string, Ingredient>,
+  subtractStock = true
+): ShoppingListItem[] {
+  const totals = new Map<string, number>();
+
   for (const order of orders) {
-    for (const orderItem of order.items) {
-      const dessert = dessertsMap.get(orderItem.dessertId);
-      if (!dessert) continue;
-
-      const qty = orderItem.quantity || 1;
-      const scale = orderItem.scaleFactor || 1;
-
-      // Expand sub-recipes into base ingredients proportionally to yieldWeightG
-      for (const subUsage of dessert.subRecipes) {
-        const sub = subRecipesMap.get(subUsage.subRecipeId);
-        if (!sub) continue;
-
-        const subCalc = calculateSubRecipe(sub, ingredientsMap);
-        const neededSubWeight = subUsage.weightG * scale * qty;
-        const ratio = neededSubWeight / subCalc.yieldWeightG;
-
-        for (const ingUsage of sub.items) {
-          addUsage(ingUsage.ingredientId, ingUsage.amount * ratio);
-        }
-      }
-
-      // Direct ingredients & packaging
-      for (const ingUsage of dessert.ingredients) {
-        const ing = ingredientsMap.get(ingUsage.ingredientId);
-        const isPackPcs = ing?.category === 'packaging' && ing.unit === 'pcs';
-        const amountPerUnit = isPackPcs ? ingUsage.amount : ingUsage.amount * scale;
-        addUsage(ingUsage.ingredientId, amountPerUnit * qty);
-      }
+    const orderReqs = getOrderIngredientRequirements(
+      order,
+      dessertsMap,
+      subRecipesMap,
+      ingredientsMap
+    );
+    for (const [ingredientId, amount] of orderReqs.entries()) {
+      totals.set(ingredientId, (totals.get(ingredientId) ?? 0) + amount);
     }
   }
 
@@ -267,8 +289,11 @@ export function generateShoppingList(
     const ing = ingredientsMap.get(ingredientId);
     if (!ing) continue;
 
+    const inStock = Math.max(0, ing.stockAmount ?? 0);
+    const toBuyAmount = subtractStock ? Math.max(0, totalAmount - inStock) : totalAmount;
     const unitPrice = getIngredientUnitPrice(ing);
-    const packsNeeded = ing.packSize > 0 ? Math.ceil(totalAmount / ing.packSize) : 1;
+    const packsNeeded =
+      toBuyAmount > 0 && ing.packSize > 0 ? Math.ceil(toBuyAmount / ing.packSize) : 0;
 
     list.push({
       ingredientId,
@@ -276,15 +301,21 @@ export function generateShoppingList(
       category: ing.category,
       unit: ing.unit,
       totalAmount,
+      inStock,
+      toBuyAmount,
       packSize: ing.packSize,
       packsNeeded,
-      estimatedCost: unitPrice * totalAmount,
+      estimatedCost: unitPrice * toBuyAmount,
       packPurchaseCost: packsNeeded * ing.packPrice,
       supplier: ing.supplier,
     });
   }
 
   return list.sort((a, b) => {
+    // Items that still need to be bought come first
+    const aNeedsBuy = a.toBuyAmount > 0 ? 0 : 1;
+    const bNeedsBuy = b.toBuyAmount > 0 ? 0 : 1;
+    if (aNeedsBuy !== bNeedsBuy) return aNeedsBuy - bNeedsBuy;
     if (a.category === b.category) return a.name.localeCompare(b.name, 'ru');
     return a.category.localeCompare(b.category);
   });
