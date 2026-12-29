@@ -59,6 +59,16 @@ export const ToolsSettingsView: React.FC<ToolsSettingsViewProps> = ({
   const [hourlyRate, setHourlyRate] = useState(String(data.settings.defaultHourlyRate));
   const [overheadPct, setOverheadPct] = useState(String(data.settings.defaultOverheadPercent));
   const [markupMult, setMarkupMult] = useState(String(data.settings.defaultMarkupMultiplier));
+  const [legalName, setLegalName] = useState(data.settings.legalName ?? '');
+  const [inn, setInn] = useState(data.settings.inn ?? '');
+  const [address, setAddress] = useState(data.settings.address ?? '');
+  const [phone, setPhone] = useState(data.settings.phone ?? '');
+  const [bankDetails, setBankDetails] = useState(data.settings.bankDetails ?? '');
+  const [directorName, setDirectorName] = useState(data.settings.directorName ?? '');
+  const [defaultStorageConditions, setDefaultStorageConditions] = useState(
+    data.settings.defaultStorageConditions ?? 'Хранить при температуре +2…+6 °C, срок годности 72 часа'
+  );
+  const [declarationNumber, setDeclarationNumber] = useState(data.settings.declarationNumber ?? '');
   const [savedToast, setSavedToast] = useState(false);
   const [importMessage, setImportMessage] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -115,6 +125,14 @@ export const ToolsSettingsView: React.FC<ToolsSettingsViewProps> = ({
       defaultHourlyRate: Math.max(0, parseFloat(hourlyRate.replace(',', '.')) || 0),
       defaultOverheadPercent: Math.max(0, parseFloat(overheadPct.replace(',', '.')) || 0),
       defaultMarkupMultiplier: Math.max(1, parseFloat(markupMult.replace(',', '.')) || 2.5),
+      legalName: legalName.trim() || undefined,
+      inn: inn.trim() || undefined,
+      address: address.trim() || undefined,
+      phone: phone.trim() || undefined,
+      bankDetails: bankDetails.trim() || undefined,
+      directorName: directorName.trim() || undefined,
+      defaultStorageConditions: defaultStorageConditions.trim() || undefined,
+      declarationNumber: declarationNumber.trim() || undefined,
     });
     setSavedToast(true);
     setTimeout(() => setSavedToast(false), 1800);
@@ -462,6 +480,115 @@ export const ToolsSettingsView: React.FC<ToolsSettingsViewProps> = ({
                   value={markupMult}
                   onChange={(e) => setMarkupMult(e.target.value)}
                   className="w-full h-11 px-3.5 rounded-2xl bg-[#FAF7F2] border border-[#E8DFD3] text-sm tabular-nums"
+                />
+              </div>
+            </div>
+
+            <div className="pt-2 border-t border-[#F3ECE2] space-y-3">
+              <div>
+                <div className="text-sm font-semibold text-[#231914]">
+                  Реквизиты для ТТН и ТК клиента
+                </div>
+                <p className="text-[11px] text-[#73635A] mt-0.5">
+                  Автоматически подставляются в товарно-транспортную накладную (1-Т) и
+                  технологические карты.
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-xs text-[#73635A] mb-1">
+                  Юр. лицо / ИП / Самозанятый
+                </label>
+                <input
+                  type="text"
+                  value={legalName}
+                  onChange={(e) => setLegalName(e.target.value)}
+                  placeholder="Напр. ИП Иванова Анна Сергеевна"
+                  className="w-full h-10 px-3.5 rounded-2xl bg-[#FAF7F2] border border-[#E8DFD3] text-sm"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs text-[#73635A] mb-1">ИНН</label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={inn}
+                    onChange={(e) => setInn(e.target.value)}
+                    placeholder="770123456789"
+                    className="w-full h-10 px-3.5 rounded-2xl bg-[#FAF7F2] border border-[#E8DFD3] text-sm tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-[#73635A] mb-1">Телефон</label>
+                  <input
+                    type="tel"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="+7 (999) 123-45-67"
+                    className="w-full h-10 px-3.5 rounded-2xl bg-[#FAF7F2] border border-[#E8DFD3] text-sm"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs text-[#73635A] mb-1">Адрес цеха / погрузки</label>
+                <input
+                  type="text"
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  placeholder="г. Москва, ул. Пекарская, д. 10"
+                  className="w-full h-10 px-3.5 rounded-2xl bg-[#FAF7F2] border border-[#E8DFD3] text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs text-[#73635A] mb-1">Банковские реквизиты</label>
+                <input
+                  type="text"
+                  value={bankDetails}
+                  onChange={(e) => setBankDetails(e.target.value)}
+                  placeholder="р/с 40802810... в АО Тинькофф Банк, БИК 044525974"
+                  className="w-full h-10 px-3.5 rounded-2xl bg-[#FAF7F2] border border-[#E8DFD3] text-sm"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs text-[#73635A] mb-1">
+                    Руководитель / Кондитер
+                  </label>
+                  <input
+                    type="text"
+                    value={directorName}
+                    onChange={(e) => setDirectorName(e.target.value)}
+                    placeholder="Иванова А.С."
+                    className="w-full h-10 px-3.5 rounded-2xl bg-[#FAF7F2] border border-[#E8DFD3] text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-[#73635A] mb-1">Декларация ЕАЭС</label>
+                  <input
+                    type="text"
+                    value={declarationNumber}
+                    onChange={(e) => setDeclarationNumber(e.target.value)}
+                    placeholder="ЕАЭС N RU Д-RU..."
+                    className="w-full h-10 px-3.5 rounded-2xl bg-[#FAF7F2] border border-[#E8DFD3] text-sm"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs text-[#73635A] mb-1">
+                  Условия хранения и срок годности (для ТК)
+                </label>
+                <input
+                  type="text"
+                  value={defaultStorageConditions}
+                  onChange={(e) => setDefaultStorageConditions(e.target.value)}
+                  placeholder="Хранить при +2…+6 °C, срок годности 72 часа"
+                  className="w-full h-10 px-3.5 rounded-2xl bg-[#FAF7F2] border border-[#E8DFD3] text-sm"
                 />
               </div>
             </div>

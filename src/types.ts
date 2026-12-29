@@ -125,6 +125,54 @@ export interface AppSettings {
   defaultOverheadPercent: number; // % на электричество, воду, амортизацию
   defaultMarkupMultiplier: number; // напр. 2.5
   bakeryName: string;
+  // Реквизиты для ТТН и ТК для клиента
+  legalName?: string; // ИП / ООО
+  inn?: string;
+  address?: string;
+  phone?: string;
+  bankDetails?: string;
+  directorName?: string;
+  defaultStorageConditions?: string; // напр. +2…+6 °C, срок годности 72 часа
+  declarationNumber?: string; // Декларация о соответствии ЕАЭС
+}
+
+export interface TtnLineItem {
+  id: string;
+  dessertId?: string;
+  name: string;
+  unit: string; // шт., кг
+  packaging: string; // коробка карт., лоток пласт., кор. гофр.
+  placesCount: number; // кол-во мест
+  grossWeightKg: number; // масса брутто, кг
+  quantity: number;
+  unitPrice: number;
+  scaleFactor?: number;
+  targetDiameterCm?: number;
+}
+
+export interface TtnDocumentData {
+  number: string;
+  date: string; // YYYY-MM-DD
+  shipperName: string;
+  shipperAddress: string;
+  shipperPhone: string;
+  shipperBank: string;
+  recipientName: string;
+  recipientInn: string;
+  recipientAddress: string;
+  recipientPhone: string;
+  payerName: string;
+  items: TtnLineItem[];
+  attachments: string; // Декларация ЕАЭС, ТК, качественное удостоверение
+  specialNotes: string; // Скоропортящийся груз, +2…+6 °C
+  storageConditions: string; // Условия хранения для клиентской ТК
+  vehicleInfo: string; // Марка и гос. номер
+  driverInfo: string; // ФИО и в/у
+  loadingAddress: string;
+  unloadingAddress: string;
+  arrivalTime: string;
+  departureTime: string;
+  releasedBy: string; // Отпуск груза разрешил
 }
 
 export interface AppData {

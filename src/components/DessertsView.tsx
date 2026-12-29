@@ -46,6 +46,7 @@ interface DessertsViewProps {
     dessert: Dessert;
     scaleFactor: number;
     targetDiameterCm?: number;
+    mode?: 'internal' | 'client';
   }) => void;
   onCreateOrderFromDessert: (payload: {
     dessert: Dessert;
@@ -473,13 +474,33 @@ export const DessertsView: React.FC<DessertsViewProps> = ({
                       scaleMode === 'diameter'
                         ? parseFloat(targetDiameterCm) || viewingDessert.baseDiameterCm
                         : viewingDessert.baseDiameterCm,
+                    mode: 'internal',
                   })
                 }
-                className="h-11 px-3 rounded-2xl border border-[#E8DFD3] bg-[#FAF7F2] text-[#231914] text-xs font-semibold flex items-center gap-1.5 active:scale-95"
-                title="Печать техкарты / Сохранить PDF"
+                className="h-11 px-2.5 rounded-2xl border border-[#E8DFD3] bg-[#FAF7F2] text-[#231914] text-xs font-semibold flex items-center gap-1 active:scale-95"
+                title="Техкарта для кондитера (с себестоимостью)"
               >
                 <Printer className="w-4 h-4 text-[#C85A32]" />
                 <span>ТТК</span>
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  onPrintTechCard({
+                    dessert: viewingDessert,
+                    scaleFactor: activeScaleFactor,
+                    targetDiameterCm:
+                      scaleMode === 'diameter'
+                        ? parseFloat(targetDiameterCm) || viewingDessert.baseDiameterCm
+                        : viewingDessert.baseDiameterCm,
+                    mode: 'client',
+                  })
+                }
+                className="h-11 px-2.5 rounded-2xl border border-[#26734D]/30 bg-[#E8F5EE] text-[#1E5B3D] text-xs font-semibold flex items-center gap-1 active:scale-95"
+                title="Техкарта для клиента (без себестоимости и прибыли)"
+              >
+                <Printer className="w-4 h-4 text-[#26734D]" />
+                <span>Клиенту</span>
               </button>
               <button
                 type="button"

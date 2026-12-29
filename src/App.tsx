@@ -321,6 +321,7 @@ export function App() {
             onRestoreOrderStock={handleRestoreOrderStock}
             onSaveExpense={handleSaveExpense}
             onDeleteExpense={handleDeleteExpense}
+            onPrintDocument={handlePrintTechCard}
           />
         )}
 

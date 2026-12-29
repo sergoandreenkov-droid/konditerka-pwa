@@ -7,6 +7,7 @@ import {
   Circle,
   ClipboardList,
   Copy,
+  FileText,
   PackageCheck,
   PackageMinus,
   PackagePlus,
@@ -40,6 +41,8 @@ import {
 } from '../utils/storage';
 import { ModalSheet } from './ModalSheet';
 import { FinanceStatsPanel } from './FinanceStatsPanel';
+import { TtnBuilderModal } from './TtnBuilderModal';
+import type { PrintPayload } from './TechCardPrintView';
 
 interface OrdersViewProps {
   orders: Order[];
@@ -66,6 +69,7 @@ interface OrdersViewProps {
   onRestoreOrderStock: (orderId: string) => void;
   onSaveExpense: (expense: Expense) => void;
   onDeleteExpense: (id: string) => void;
+  onPrintDocument: (payload: PrintPayload) => void;
 }
 
 const STATUS_BADGE_STYLES: Record<OrderStatus, string> = {
@@ -94,8 +98,10 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
   onRestoreOrderStock,
   onSaveExpense,
   onDeleteExpense,
+  onPrintDocument,
 }) => {
   const [subTab, setSubTab] = useState<'orders' | 'shopping' | 'stats'>('orders');
+  const [ttnOrder, setTtnOrder] = useState<Order | null>(null);
   const [statusFilter, setStatusFilter] = useState<'active' | 'all' | 'done'>('active');
   const [excludedOrderIds, setExcludedOrderIds] = useState<string[]>([]);
   const [subtractStock, setSubtractStock] = useState(true);
@@ -576,6 +582,20 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                       <p className="text-xs text-[#73635A] leading-relaxed">{order.notes}</p>
                     )}
 
+                    {/* Client Documents: TTN & Tech Card */}
+                    {order.items.length > 0 && (
+                      <div className="pt-2 border-t border-[#F3ECE2] flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setTtnOrder(order)}
+                          className="w-full h-9 rounded-xl bg-[#FAF7F2] border border-[#E8DFD3] hover:border-[#C85A32] text-xs font-semibold text-[#231914] flex items-center justify-center gap-1.5 active:scale-[0.99] transition"
+                        >
+                          <FileText className="w-3.5 h-3.5 text-[#C85A32]" />
+                          <span>ТТН (1-Т) и техкарта клиенту</span>
+                        </button>
+                      </div>
+                    )}
+
                     {/* Stock deduction bar */}
                     {order.items.length > 0 && (order.status === 'done' || order.stockDeducted) && (
                       <div className="pt-2 border-t border-[#F3ECE2] flex items-center justify-between gap-2">
@@ -1015,6 +1035,14 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
           </div>
         </form>
       </ModalSheet>
+
+      <TtnBuilderModal
+        order={ttnOrder}
+        desserts={desserts}
+        settings={settings}
+        onClose={() => setTtnOrder(null)}
+        onPrint={onPrintDocument}
+      />
     </div>
   );
 };
