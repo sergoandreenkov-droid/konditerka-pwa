@@ -1,0 +1,1 @@
+if('serviceWorker' in navigator) {window.addEventListener('load', () => {navigator.serviceWorker.register('/konditerka-pwa/sw.js', { scope: '/konditerka-pwa/' })})}
